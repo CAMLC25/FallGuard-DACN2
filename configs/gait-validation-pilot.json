@@ -1,0 +1,29 @@
+{
+  "tolerance_seconds": 0.2,
+  "segments": [
+    {
+      "id": "mcfd-chute06-cam8-walk",
+      "video": "data/evaluation/mcfd/chute06-cam8-30fps.mp4",
+      "first_frame": 465,
+      "last_frame": 596,
+      "annotation_method": "Visual review of consecutive frames. Approximate first shoe contact with the floor, following the same shoe over the next frames. Left and right refer to the person.",
+      "contacts": [["L", 471], ["R", 489], ["L", 506], ["R", 521], ["L", 541], ["R", 560], ["L", 575], ["R", 590]]
+    },
+    {
+      "id": "urfd-adl01-short-walk",
+      "video": "data/evaluation/urfd/adl-01.mp4",
+      "first_frame": 48,
+      "last_frame": 107,
+      "annotation_method": "Visual review of consecutive frames before crouching. The first foot visible advancing on the left of the image is the person's right foot. A short independent walk for contact checks only.",
+      "contacts": [["R", 54], ["L", 73], ["R", 89], ["L", 103]]
+    },
+    {
+      "id": "gmdcsa-subject-01-seated-control",
+      "video": "data/evaluation/gmdcsa24/holdout/subject-01-adl-15.mp4",
+      "first_frame": 160,
+      "last_frame": 211,
+      "annotation_method": "Visual review of the seated interval. No walking steps in this segment.",
+      "contacts": []
+    }
+  ]
+}

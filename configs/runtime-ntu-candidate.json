@@ -1,0 +1,23 @@
+{
+  "pose_model": "reference/Project-monitoring-model/models/pose/rtmo-s.onnx",
+  "action_model": "checkpoints/official-20-epochs/main/best.onnx",
+  "checkpoint_source": "Local NTU RGB+D 60 2D, best epoch 16 of 18 completed, selected by validation Macro-F1; evaluation candidate",
+  "provider": "directml",
+  "alert_mode": "repo_risk",
+  "database": "data/events.sqlite3",
+  "sample_hz": 15,
+  "window": 30,
+  "confirmation_seconds": 15.0,
+  "max_observation_gap": 0.25,
+  "detection_confidence": 0.35,
+  "fall_probability": 0.65,
+  "joint_confidence": 0.3,
+  "immobile_speed": 0.15,
+  "lying_angle": 60,
+  "bell": true,
+  "telegram": false,
+  "pose_provider": "directml",
+  "action_provider": "directml",
+  "dml_device_id": 0,
+  "dml_adapter_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+}

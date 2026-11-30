@@ -1,0 +1,13 @@
+path,subject,scenario,phase,start_seconds,end_seconds,expected_action,role
+data/evaluation/caucafall-v5/subject-01-forward-fall.avi,1,forward_fall,descent_and_hand_contact,6.15,6.70,falling,development
+data/evaluation/caucafall-v5/subject-01-forward-fall.avi,1,forward_fall,on_floor,7.00,9.30,lying,development
+data/evaluation/caucafall-v5/subject-01-pick-up-object.avi,1,pick_up_object,bending,2.65,3.35,bending,development
+data/evaluation/caucafall-v5/subject-01-kneel.avi,1,voluntary_kneel,kneeling,3.95,10.50,,development
+data/evaluation/caucafall-v5/subject-05-forward-fall.avi,5,forward_fall,descent_and_hand_contact,2.45,3.25,falling,development
+data/evaluation/caucafall-v5/subject-05-forward-fall.avi,5,forward_fall,on_floor,3.65,8.70,lying,development
+data/evaluation/caucafall-v5/subject-05-pick-up-object.avi,5,pick_up_object,bending,7.35,8.60,bending,development
+data/evaluation/caucafall-v5/subject-05-kneel.avi,5,voluntary_kneel,kneeling,3.75,8.45,,development
+data/evaluation/caucafall-v5/subject-09-forward-fall.avi,9,forward_fall,descent_and_hand_contact,2.00,2.95,falling,validation
+data/evaluation/caucafall-v5/subject-09-forward-fall.avi,9,forward_fall,on_floor,3.35,6.90,lying,validation
+data/evaluation/caucafall-v5/subject-09-pick-up-object.avi,9,pick_up_object,low_pickup,4.00,7.95,,validation
+data/evaluation/caucafall-v5/subject-09-kneel.avi,9,voluntary_kneel,kneeling,3.90,9.75,,validation

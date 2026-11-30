@@ -1,0 +1,289 @@
+@startuml architecture
+top to bottom direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+
+rectangle "Máy chạy FallGuard" {
+  component "Webcam / MP4 / AVI" as Source
+  component "RTMO-s + ByteTrack" as Pose
+  component "Transformer +\nmáy trạng thái rủi ro" as Risk
+  component "Bộ điều phối\ncảnh báo" as Dispatch
+  component "Bộ đo dáng đi" as Gait
+  database "SQLite" as Store
+  component "Dashboard" as Web
+}
+rectangle "Thực nghiệm dự báo 12 tháng" {
+  component "Đặc trưng cảm biến đeo\nvà nhãn 365 ngày" as Sensor
+  component "Logistic Regression" as Model
+  artifact "Báo cáo đánh giá\nngoài fold" as Report
+}
+cloud "Telegram Bot API" as Bot
+
+Source -down-> Pose
+Pose -down-> Risk
+Pose -right-> Gait
+Risk -down-> Dispatch
+Dispatch -down-> Store
+Dispatch -left-> Bot
+Gait --> Store
+Web -down-> Store : Đọc lịch sử
+Pose ..> Web : Khung hình
+Sensor -down-> Model
+Model -down-> Report
+Report .left.> Web : Chỉ số đánh giá
+@enduml
+
+@startuml use-case
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+
+actor "Người vận hành" as Operator
+actor "Người nhận\ncảnh báo" as Recipient
+actor "Telegram Bot API" as Telegram
+rectangle "FallGuard" {
+  usecase "UC01\nChọn nguồn và giám sát" as UC01
+  usecase "UC02\nXem lịch sử cảnh báo và phiên" as UC02
+  usecase "UC03\nCấu hình và thử thông báo" as UC03
+  usecase "UC04\nNhận cảnh báo té ngã" as UC04
+  usecase "UC05\nTạo và chọn hồ sơ đo" as UC05
+  usecase "UC06\nĐo và xem lịch sử dáng đi" as UC06
+  usecase "UC07\nXem kết quả mô hình dự báo" as UC07
+}
+Operator -- UC01
+Operator -- UC02
+Operator -- UC03
+Operator -- UC05
+Operator -- UC06
+Operator -- UC07
+UC04 -- Recipient
+UC03 -- Telegram
+UC04 -- Telegram
+UC04 ..> UC01 : <<extend>>\nĐủ điều kiện cảnh báo
+@enduml
+
+@startuml classes
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+skinparam groupInheritance 2
+hide empty members
+
+class Monitor {
+  - source
+  - worker
+  - gait
+  + start()
+  + frame()
+  + finish_gait()
+}
+class ReferencePipeline {
+  - session_id
+  - followups
+  + process()
+  + update_followups()
+}
+class Dispatcher {
+  - bell
+  - telegram
+  + emit()
+  + deliver()
+}
+class GaitSession {
+  - profile
+  - person
+  + observe()
+  + finish()
+}
+class PostAlertFollowup {
+  - event_id
+  - state
+  + update()
+  + snapshot()
+}
+class Store {
+  - path
+  + event()
+  + delivery()
+  + update_followup()
+  + save_gait()
+}
+Monitor ..> ReferencePipeline : qua luồng xử lý
+Monitor *-- "0..1" GaitSession : lượt đo
+Monitor --> Store : lưu và truy vấn
+ReferencePipeline --> Dispatcher : phát sự kiện
+ReferencePipeline *-- "0..*" PostAlertFollowup : theo dõi sự kiện
+Dispatcher --> Store : ghi trạng thái
+@enduml
+
+@startuml sequence
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+hide footbox
+
+actor "Người vận hành" as User
+boundary "Dashboard" as Web
+participant "Monitor / Pipeline" as Monitor
+participant "Dispatcher" as Dispatch
+database "SQLite" as Store
+participant "Telegram Bot API" as Bot
+
+User -> Web : Chọn nguồn và bấm Bắt đầu
+Web -> Monitor : Yêu cầu mở phiên
+loop Theo từng khung hình
+  Monitor -> Monitor : Theo dõi ID và tính điểm rủi ro
+  Monitor --> Web : Khung xem trước và trạng thái
+  opt Xác nhận nguy cơ và qua bộ lọc trùng
+    Monitor -> Dispatch : Phát sự kiện
+    Dispatch -> Store : Lưu sự kiện
+    opt Kênh chuông được bật
+      Dispatch -> Dispatch : Phát chuông cục bộ
+      Dispatch -> Store : Cập nhật kết quả chuông
+    end
+    opt Kênh Telegram được bật cho phiên
+      Dispatch -> Bot : sendPhoto kèm chú thích
+      alt Ảnh được chấp nhận
+        Bot --> Dispatch : Gửi thành công
+      else Ảnh bị từ chối
+        Dispatch -> Bot : Thử gửi văn bản
+        Bot --> Dispatch : Trạng thái gửi
+      end
+      Dispatch -> Store : Cập nhật kết quả Telegram
+    end
+  end
+  opt Đang theo dõi sau cảnh báo
+    Monitor -> Store : Cập nhật cùng sự kiện
+  end
+end
+User -> Web : Mở lịch sử
+Web -> Monitor : Yêu cầu lịch sử qua API
+Monitor -> Store : Truy vấn sự kiện
+Store --> Monitor : Lịch sử và kết quả gửi
+Monitor --> Web : Dữ liệu hiển thị
+@enduml
+
+@startuml gait-sequence
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+hide footbox
+
+actor "Người vận hành" as User
+boundary "Dashboard" as Web
+participant "Monitor" as Monitor
+participant "GaitSession" as Gait
+database "SQLite" as Store
+
+User -> Web : Chọn hồ sơ và ID trong phiên
+Web -> Monitor : Bắt đầu đo
+Monitor -> Store : Kiểm tra hồ sơ đã chọn
+Monitor -> Monitor : Kiểm tra ID đang được theo dõi
+alt Phiên và hồ sơ hợp lệ
+  Monitor -> Gait : Tạo lượt đo
+  loop Trong khoảng đo
+    Monitor -> Gait : Dấu thời gian và tư thế quan sát
+  end
+  User -> Web : Kết thúc đo
+  Web -> Monitor : Hoàn tất lượt đo
+  Monitor -> Gait : Tổng hợp mốc bước và chất lượng
+  Gait --> Monitor : Cadence, CV hoặc trạng thái thiếu dữ liệu
+  Monitor -> Store : Lưu lượt theo hồ sơ
+  Monitor --> Web : Trả kết quả lượt đo
+else Thiếu điều kiện
+  Monitor --> Web : Thông báo lý do
+end
+@enduml
+
+@startuml activity
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+
+start
+:Mở nguồn video hoặc webcam;
+repeat
+  :Đọc khung và dấu thời gian;
+  :Ước lượng tư thế, theo dõi ID\nvà tính điểm rủi ro;
+  if (Có xác nhận mới?) then (Có)
+    if (Sự kiện trùng?) then (Có)
+      :Giữ sự kiện đã có;
+    else (Không)
+      :Lưu sự kiện và thực hiện\ncác kênh đã bật;
+    endif
+  endif
+  if (Đang theo dõi sau cảnh báo?) then (Có)
+    :Ghi cử động, đứng dậy, mất quan sát\nhoặc bất động trên 15 giây;
+  endif
+repeat while (Còn khung và phiên chưa dừng?) is (Có) not (Không)
+:Lưu tóm tắt phiên;
+stop
+@enduml
+
+@startuml gait-activity
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+
+start
+:Chọn hồ sơ và ID đang theo dõi;
+:Thu tư thế và thời gian trong lượt đo;
+:Tách đoạn đủ quan sát\nvà ước lượng mốc tiếp đất;
+if (Đủ mốc và ổn định?) then (Có)
+  :Tính cadence và CV chu kỳ;
+else (Không)
+  :Ghi tình trạng chất lượng;
+endif
+:Lưu lượt đo theo hồ sơ;
+:Hiển thị lịch sử;
+stop
+@enduml
+
+@startuml erd
+left to right direction
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+
+entity profiles {
+  * id : INTEGER <<PK>>
+  --
+  * name : TEXT
+}
+entity gait {
+  * id : INTEGER <<PK>>
+  --
+  * profile : INTEGER <<FK>>
+  * payload : TEXT (JSON)
+}
+entity sessions {
+  * id : TEXT <<PK>>
+  --
+  * payload : TEXT (JSON)
+}
+entity events {
+  * id : TEXT <<PK>>
+  --
+  * payload : TEXT (JSON)
+  * bell : TEXT
+  * telegram : TEXT
+}
+entity settings {
+  * key : TEXT <<PK>>
+  --
+  * payload : TEXT (JSON)
+}
+profiles ||--o{ gait
+sessions .. events
+gait -[hidden]down- events
+events -[hidden]right- settings
+legend bottom center
+  Quan hệ khóa ngoại: gait.profile → profiles.id
+  Nét đứt: events.payload.session đối chiếu với sessions.id
+endlegend
+@enduml

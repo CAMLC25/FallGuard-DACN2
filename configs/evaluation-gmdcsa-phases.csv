@@ -1,0 +1,6 @@
+path,subject,scenario,phase,start_seconds,end_seconds,expected_action,role
+data/evaluation/gmdcsa24/holdout/subject-04-fall-16.mp4,4,forward_fall,descent_and_hand_contact,3.40,4.00,falling,regression
+data/evaluation/gmdcsa24/holdout/subject-04-fall-16.mp4,4,forward_fall,on_floor,4.60,5.00,lying,regression
+data/evaluation/gmdcsa24/subject-02-adl-21.mp4,2,pick_up_pen,bending,1.87,3.87,bending,regression
+data/evaluation/gmdcsa24/subject-02-adl-09.mp4,2,sit_on_floor,lowering_to_floor,3.68,5.30,,regression
+data/evaluation/gmdcsa24/subject-02-adl-09.mp4,2,sit_on_floor,sitting_on_floor,5.30,10.00,sitting,regression

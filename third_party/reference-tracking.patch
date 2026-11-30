@@ -1,0 +1,13 @@
+diff --git a/src/tracking/track_manager.py b/src/tracking/track_manager.py
+index 1b46074..68b491d 100644
+--- a/src/tracking/track_manager.py
++++ b/src/tracking/track_manager.py
+@@ -236,3 +236,8 @@ class ByteTrackManager(Tracker):
+                 min_dist = float("inf")
++                track = self._tracks[tid]
+                 for j, d in enumerate(unmatched_dets_high):
++                    # A wide track can already be lying down. A disjoint detection
++                    # inside the relaxed radius may be someone approaching it.
++                    if track.aspect_ratio >= 1.0 and bbox_iou(track.bbox, d.bbox) == 0.0:
++                        continue
+                     d_cx = (d.bbox[0] + d.bbox[2]) / 2.0

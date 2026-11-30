@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FallGuard · Giám sát té ngã</title>
+<style>
+:root {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #182743;
+    background: #eff3f9;
+    --muted: #53637e;
+    --edge: #d9e2ee;
+    --blue: #2157dc;
+    --navy: #101b33;
+}
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100vh }
+[hidden] { display: none !important }
+button, input, select { font: inherit }
+button { cursor: pointer }
+button:disabled { cursor: default; opacity: .55 }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+    outline: 3px solid #7ca1ff; outline-offset: 2px;
+}
+.shell { display: grid; grid-template-columns: 222px minmax(0, 1fr); min-height: 100vh }
+.sidebar { display: flex; flex-direction: column; gap: 40px; padding: 28px 16px; background: var(--navy); color: #e8eefb }
+.brand { display: flex; align-items: center; gap: 12px; margin: 0 9px; font-size: 20px; font-weight: 750 }
+.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: white; background: #3561e5; font-size: 17px }
+nav { display: grid; gap: 5px }
+nav button { text-align: left; padding: 11px 13px; color: #c0cce4; background: transparent; border: 1px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 600 }
+nav button:hover { background: #192940 }
+nav button[aria-current="page"] { color: white; border-color: #385495; background: #203660 }
+.workspace { min-width: 0 }
+.topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 20px clamp(18px, 3vw, 42px); background: white; border-bottom: 1px solid var(--edge) }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(21px, 2.3vw, 28px); letter-spacing: -.035em }
+h2 { font-size: 16px; letter-spacing: -.01em }
+.badge { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #46607f; background: #edf2fa }
+.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.badge[data-state="ok"] { color: #176548; background: #e6f6ee }
+.badge[data-state="error"] { color: #a03036; background: #ffedef }
+main { max-width: 1650px; margin: auto; padding: 24px clamp(18px, 3vw, 42px) 40px }
+.notice { padding: 11px 14px; margin-bottom: 16px; border: 1px solid #f1c3c8; border-radius: 8px; background: #fff1f2; color: #93252f }
+.card { min-width: 0; background: #fff; border: 1px solid var(--edge); border-radius: 12px; overflow: hidden }
+.panel-heading { padding: 16px 18px; border-bottom: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.panel-body { padding: 16px 18px }
+.muted { color: var(--muted); font-size: 13px; line-height: 1.55 }
+.monitor-grid { display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(292px, 1fr); gap: 18px; align-items: start }
+.stack { display: grid; align-content: start; gap: 16px; min-width: 0 }
+.screen { display: grid; place-items: center; min-height: 280px; aspect-ratio: 16 / 10; background: #101b2f; color: #c0cce2; overflow: hidden; position: relative }
+.screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.screen-empty { display: grid; justify-items: center; gap: 13px; padding: 20px; text-align: center; font-size: 14px }
+.screen-icon { position: relative; width: 42px; height: 27px; border: 2px solid #8298be; border-radius: 5px }
+.screen-icon::after { content: ""; position: absolute; border: 6px solid transparent; border-left: 9px solid #aebfdf; top: 6px; left: 15px }
+.session { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; min-height: 44px; color: var(--muted); font-size: 13px }
+.session span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap }
+form { display: grid; gap: 13px }
+.field { display: grid; gap: 5px; font-size: 13px; font-weight: 600 }
+input:not([type="checkbox"]), select { min-width: 0; width: 100%; padding: 9px 10px; border: 1px solid #c4d0e0; border-radius: 7px; background: white; color: #182743 }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted) }
+.check input { accent-color: var(--blue) }
+.actions { display: flex; gap: 8px; flex-wrap: wrap }
+.btn { border: 1px solid transparent; border-radius: 7px; padding: 9px 13px; font-weight: 650; font-size: 13px; background: var(--blue); color: white }
+.btn:not(:disabled):hover { filter: brightness(.92) }
+.secondary { background: #f0f4fb; border-color: #d6e0ef; color: #263f62 }
+.text-button { background: transparent; border: 0; padding: 4px; color: var(--blue); font-weight: 700; font-size: 13px }
+.people-list { display: grid; gap: 9px }
+.person { display: grid; gap: 6px; border: 1px solid var(--edge); background: #fafcff; border-radius: 8px; padding: 10px 12px; font-size: 13px }
+.person-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
+.person-title strong { font-size: 14px }
+.person-state { color: #324b70 }
+.person-followup { color: #83550e }
+.table-wrap { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px }
+th { color: #435572; background: #f5f8fd; font-weight: 650; white-space: nowrap }
+th, td { padding: 11px 13px; border-bottom: 1px solid #e6edf5 }
+tr:last-child td { border-bottom: 0 }
+.empty { padding: 16px 18px }
+.inner-empty { padding: 2px 0 }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start }
+.compact-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end }
+.gait-layout form + form { border-top: 1px solid var(--edge); padding-top: 15px; margin-top: 15px }
+.checkpoint { overflow-wrap: anywhere; margin-bottom: 8px; font-weight: 650; line-height: 1.5 }
+@media (max-width: 1140px) {
+    .shell { grid-template-columns: 185px minmax(0, 1fr) }
+    .monitor-grid { grid-template-columns: minmax(0, 1fr) 280px }
+}
+@media (max-width: 860px) {
+    .shell { display: block }
+    .sidebar { gap: 12px; padding: 15px 18px }
+    nav { display: flex; flex-wrap: wrap }
+    nav button { padding: 8px 10px }
+    .monitor-grid { grid-template-columns: 1fr }
+    .monitor-grid > .stack { display: contents }
+    .source-card { grid-row: 1 }
+    .screen { aspect-ratio: 16 / 9; min-height: 200px }
+}
+@media (max-width: 600px) {
+    .columns { grid-template-columns: 1fr }
+    .panel-heading, .panel-body, .session { padding-left: 13px; padding-right: 13px }
+}
+</style>
+</head>
+<body class="shell">
+<aside class="sidebar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">F</span> FallGuard</div>
+    <nav aria-label="Điều hướng">
+        <button type="button" data-tab="monitor" aria-current="page">Giám sát</button>
+        <button type="button" data-tab="events">Lịch sử cảnh báo</button>
+        <button type="button" data-tab="gait">Đo dáng đi</button>
+        <button type="button" data-tab="models">Kết quả mô hình</button>
+        <button type="button" data-tab="settings">Thông báo</button>
+    </nav>
+</aside>
+<div class="workspace">
+    <header class="topbar">
+        <h1 id="page-title">Giám sát</h1>
+        <span id="connection" class="badge" role="status">Đang kết nối</span>
+    </header>
+    <main>
+        <div id="message" class="notice" role="alert" hidden></div>
+        <section id="monitor">
+            <div class="monitor-grid">
+                <article class="card">
+                    <header class="panel-heading">
+                        <h2>Khung hình giám sát</h2>
+                        <span id="feed-state" class="badge">Chưa bắt đầu</span>
+                    </header>
+                    <div class="screen">
+                        <img id="preview" alt="Khung hình giám sát đã xử lý" hidden>
+                        <div id="placeholder" class="screen-empty"><span class="screen-icon" aria-hidden="true"></span><span>Chọn nguồn và bấm Bắt đầu</span></div>
+                    </div>
+                    <div class="session">
+                        <span id="status" role="status">Chưa chọn nguồn</span>
+                        <span id="session-time" hidden></span>
+                    </div>
+                </article>
+                <div class="stack">
+                    <article class="card source-card">
+                        <header class="panel-heading"><h2>Nguồn giám sát</h2></header>
+                        <div class="panel-body">
+                            <form id="monitor-form">
+                                <label class="field">Loại nguồn
+                                    <select id="source"><option value="video">File video</option><option value="camera">Webcam</option></select>
+                                </label>
+                                <label class="field" id="demo-video-field" hidden>Video mẫu
+                                    <select id="demo-video" aria-describedby="demo-video-hint">
+                                        <option value="">Mở tệp video khác</option>
+                                    </select>
+                                </label>
+                                <p id="demo-video-hint" class="muted" hidden></p>
+                                <label class="field" id="video-file-field">Chọn tệp MP4 hoặc AVI
+                                    <input id="video-file" type="file" accept=".mp4,.avi" required>
+                                </label>
+                                <p id="video-upload-status" class="muted" role="status" hidden>Đang nạp video vào FallGuard…</p>
+                                <label class="field" id="camera-field" hidden>Số camera
+                                    <input id="camera" type="number" min="0" step="1" value="0" required disabled>
+                                </label>
+                                <label class="check"><input id="notify" type="checkbox">Bật thông báo cho phiên</label>
+                                <div class="actions">
+                                    <button id="start" class="btn" type="submit">Bắt đầu</button>
+                                    <button id="stop" class="btn secondary" type="button" disabled>Dừng</button>
+                                </div>
+                                <div><button class="text-button" id="show-settings" type="button">Cài đặt thông báo</button></div>
+                            </form>
+                        </div>
+                    </article>
+                    <article class="card">
+                        <header class="panel-heading"><h2>Đang theo dõi</h2><button type="button" class="text-button" id="show-events">Xem lịch sử</button></header>
+                        <div class="panel-body people-list" id="people"><p class="muted">Chưa có người trong phiên.</p></div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="events" class="stack" hidden>
+            <article class="card">
+                <header class="panel-heading"><h2>Sự kiện đã ghi</h2></header>
+                <div class="panel-body muted">Điểm rủi ro dùng để xác nhận cảnh báo. Mốc bất động trên 15 giây hiển thị ở cột Sau cảnh báo.</div>
+                <div id="event-list"><p class="muted empty">Đang tải lịch sử…</p></div>
+            </article>
+            <article class="card">
+                <header class="panel-heading"><h2>Phiên giám sát đã kết thúc</h2></header>
+                <div id="session-list"></div>
+            </article>
+        </section>
+
+        <section id="gait" hidden>
+            <div class="columns gait-layout">
+                <article class="card">
+                    <header class="panel-heading"><h2>Hồ sơ và lượt đo</h2></header>
+                    <div class="panel-body">
+                        <form id="profile-form" class="compact-form">
+                            <label class="field">Tên hồ sơ<input id="profile-name" maxlength="120" required></label>
+                            <button class="btn secondary" type="submit">Tạo hồ sơ</button>
+                        </form>
+                        <form id="gait-form">
+                            <label class="field">Hồ sơ<select id="profile" required></select></label>
+                            <label class="field">Người đang được theo dõi<select id="person" required></select></label>
+                            <div class="actions">
+                                <button id="gait-start" class="btn" type="submit" disabled>Bắt đầu đo</button>
+                                <button id="gait-stop" class="btn secondary" type="button" disabled>Kết thúc đo</button>
+                            </div>
+                            <p id="gait-hint" class="muted">Bắt đầu phiên giám sát để chọn người cần đo.</p>
+                        </form>
+                    </div>
+                </article>
+                <article class="card">
+                    <header class="panel-heading"><h2>Lịch sử đo</h2></header>
+                    <div id="gait-list"></div>
+                </article>
+            </div>
+        </section>
+
+        <section id="models" class="stack" hidden>
+            <article class="card">
+                <header class="panel-heading"><h2>Checkpoint đang chạy</h2></header>
+                <div class="panel-body"><p id="checkpoint" class="checkpoint"></p><p class="muted">Điểm rủi ro trong phiên giám sát tính từ video. Kết quả dự báo 12 tháng dưới đây đến từ tập nghiên cứu cảm biến đeo.</p></div>
+            </article>
+            <div class="columns">
+                <div class="stack">
+                    <article class="card"><header class="panel-heading"><h2>Transformer tự huấn luyện</h2></header><div id="transformer-main-report"></div></article>
+                    <article class="card"><header class="panel-heading"><h2>Transformer · Chạy thử một epoch</h2></header><div id="transformer-report"></div></article>
+                </div>
+                <article class="card"><header class="panel-heading"><h2>Logistic Regression · 12 tháng</h2></header><div id="risk-report"></div></article>
+            </div>
+        </section>
+        <section id="settings" hidden>
+            <div class="columns">
+                <article class="card">
+                    <header class="panel-heading"><h2>Kênh cảnh báo</h2></header>
+                    <div class="panel-body">
+                        <form id="notification-form">
+                            <label class="check"><input id="bell-channel" type="checkbox" disabled>Phát chuông trên máy</label>
+                            <label class="check"><input id="telegram-channel" type="checkbox" disabled>Gửi tin nhắn Telegram</label>
+                            <p class="muted">Các kênh đã lưu áp dụng cho phiên mới khi bật thông báo ở màn hình Giám sát.</p>
+                            <div class="actions">
+                                <button id="save-notifications" class="btn" type="submit" disabled>Lưu cài đặt</button>
+                                <button id="test-bell" class="btn secondary" type="button">Nghe thử chuông</button>
+                            </div>
+                            <p id="notifications-saved" class="muted" role="status" hidden></p>
+                            <p id="bell-test-result" class="muted" role="status" hidden></p>
+                        </form>
+                    </div>
+                </article>
+                <article class="card">
+                    <header class="panel-heading"><h2>Kết nối Telegram</h2><span id="telegram-state" class="badge">Đang tải</span></header>
+                    <div class="panel-body stack">
+                        <p id="telegram-setup" class="muted" hidden>Đặt <code>TELEGRAM_BOT_TOKEN</code> và <code>TELEGRAM_CHAT_ID</code> trong tệp <code>.env</code> tại thư mục dự án, rồi khởi động lại máy chủ.</p>
+                        <p id="telegram-last-test" class="muted" role="status">Chưa gửi tin thử.</p>
+                        <div><button id="test-telegram" class="btn secondary" type="button" disabled>Gửi tin thử</button></div>
+                    </div>
+                </article>
+            </div>
+        </section>
+    </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '—').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[c]);
+const tabs = [...document.querySelectorAll('nav button[data-tab]')];
+let activeTab = 'monitor';
+let lastStatus;
+let monitorPending = false;
+const demoVideoHints = new Map();
+
+async function api(path, body, method = 'POST') {
+    const options = {};
+    if (body !== undefined) {
+        options.method = method;
+        if (body instanceof File) {
+            options.headers = {'Content-Type': 'application/octet-stream', 'X-Video-Name': encodeURIComponent(body.name)};
+            options.body = body;
+        } else {
+            options.headers = {'Content-Type': 'application/json'};
+            options.body = JSON.stringify(body);
+        }
+    }
+    const response = await fetch(path, options);
+    if (!response.ok) {
+        const {detail} = await response.json();
+        throw Error(typeof detail === 'string' ? detail : 'Dữ liệu gửi lên không hợp lệ.');
+    }
+    return response.json();
+}
+
+function message(text = '') {
+    $('message').textContent = text;
+    $('message').hidden = !text;
+}
+
+function task(action) {
+    return async event => {
+        event?.preventDefault();
+        message();
+        try { await action(); }
+        catch (error) { message(error.message); }
+    };
+}
+
+function table(headers, rows) {
+    if (!rows.length) return '<p class="muted empty">Chưa có dữ liệu</p>';
+    return '<div class="table-wrap"><table><thead><tr>' +
+        headers.map(header => '<th scope="col">' + esc(header) + '</th>').join('') +
+        '</tr></thead><tbody>' + rows.map(row => '<tr>' +
+            row.map(cell => '<td>' + esc(cell) + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></div>';
+}
+
+const followupLabels = {
+    observing: 'Đang theo dõi', moving: 'Còn cử động', still: 'Đang đếm bất động',
+    immobile: 'Nằm bất động trên 15 giây', lost: 'Mất quan sát', stood_up: 'Đã đứng dậy'
+};
+const actionLabels = {
+    walking: 'Đi bộ', standing: 'Đứng', sitting: 'Ngồi', lying: 'Nằm',
+    bending: 'Cúi người', falling: 'Ngã', getting_up: 'Đứng dậy',
+    stumbling: 'Loạng choạng', abnormal_movement: 'Cử động bất thường', immobile: 'Bất động'
+};
+
+function followupText(entry, live = false) {
+    if (!entry) return '—';
+    const label = followupLabels[entry.state] || entry.state;
+    if (live && entry.state === 'still') return label + ' · ' + entry.immobile_seconds.toFixed(1) + ' s';
+    return entry.ended_at_seconds != null && entry.state !== 'stood_up' ? label + ' · Hết phiên' : label;
+}
+
+function renderPeople(people) {
+    $('people').innerHTML = people.length ? people.map(person => {
+        const label = person.followup_only ? 'Sự kiện #' + person.person : 'Người #' + person.person;
+        const action = person.followup_only ? 'Đã cảnh báo' : actionLabels[person.action] || person.action;
+        const state = person.observation_note || person.state;
+        const risk = person.fall_risk?.toFixed(2);
+        return '<div class="person"><div class="person-title"><strong>' + esc(label) + '</strong><span>' +
+            (risk == null ? '' : 'Rủi ro ' + esc(risk)) + '</span></div><span class="person-state">' + esc(action) +
+            (state ? ' · ' + esc(state) : '') + '</span>' +
+            (person.followup ? '<span class="person-followup">' + esc(followupText(person.followup, true)) + '</span>' : '') + '</div>';
+    }).join('') : '<p class="muted inner-empty">Chưa có người trong phiên.</p>';
+}
+
+function updatePreview(status) {
+    const preview = $('preview');
+    const ready = activeTab === 'monitor' && status?.frame_version != null;
+    const source = ready ? (status.active && !status.stopping ? '/stream.mjpg' : '/frame.jpg?version=' + status.frame_version) : '';
+    if (!source) preview.removeAttribute('src');
+    else if (preview.getAttribute('src') !== source) preview.setAttribute('src', source);
+    preview.hidden = !ready;
+    $('placeholder').hidden = ready;
+}
+
+function sourceFields() {
+    const webcam = $('source').value === 'camera';
+    const demo = $('demo-video');
+    const custom = !webcam && !demo.value;
+    const hint = !webcam && demoVideoHints.get(demo.value);
+    $('demo-video-field').hidden = webcam || !demoVideoHints.size;
+    $('demo-video-hint').hidden = !hint;
+    $('demo-video-hint').textContent = hint || '';
+    $('video-file-field').hidden = !custom;
+    $('camera-field').hidden = !webcam;
+    const locked = monitorPending || !!lastStatus?.active;
+    $('source').disabled = $('notify').disabled = $('start').disabled = locked;
+    demo.disabled = webcam || locked;
+    $('video-file').disabled = !custom || locked;
+    $('camera').disabled = !webcam || locked;
+    $('stop').disabled = monitorPending || !lastStatus?.active || !!lastStatus?.stopping;
+}
+
+async function loadDemoVideos() {
+    const videos = await api('/api/demo-videos');
+    const select = $('demo-video');
+    for (const video of videos) {
+        demoVideoHints.set(video.path, video.hint);
+        select.add(new Option(video.label, video.path));
+    }
+    if (videos.length && !$('video-file').files.length && !monitorPending && !lastStatus?.active) {
+        select.value = videos[0].path;
+    }
+    sourceFields();
+}
+
+function setOptions(select, options, placeholder) {
+    const key = JSON.stringify(options);
+    if (select.dataset.options === key) return;
+    const old = select.value;
+    select.replaceChildren(...(options.length ? options.map(row => new Option(row.label, row.value))
+        : [new Option(placeholder, '')]));
+    if (options.some(row => String(row.value) === old)) select.value = old;
+    select.dataset.options = key;
+}
+
+function updateGait(status) {
+    const active = !!status?.active && !status?.stopping;
+    const options = active ? status.people.filter(person => !person.followup_only)
+        .map(person => ({value:person.person, label:'Người #' + person.person})) : [];
+    setOptions($('person'), options, 'Chưa có người');
+    $('gait-start').disabled = !active || !options.length || !$('profile').value || !!status?.gait_active;
+    $('gait-stop').disabled = !status?.gait_active;
+    $('gait-hint').textContent = status?.gait_active ? 'Đang đo dáng đi.' : !active ?
+        'Bắt đầu phiên giám sát để chọn người cần đo.' : 'Để chân và bàn chân nằm trong khung hình khi đo.';
+}
+
+function renderStatus(status) {
+    lastStatus = status;
+    $('connection').textContent = 'Kết nối cục bộ';
+    $('connection').dataset.state = 'ok';
+    $('feed-state').textContent = status.error ? 'Lỗi nguồn' : status.stopping ? 'Đang dừng' :
+        status.active ? (status.frame_version == null ? 'Đang mở nguồn' : 'Đang giám sát') :
+        status.frame_version != null ? 'Phiên đã kết thúc' : 'Chưa bắt đầu';
+    $('feed-state').dataset.state = status.error ? 'error' : status.active && !status.stopping ? 'ok' : '';
+    const filename = typeof status.source === 'string' ? status.source.split(/[/\\]/).pop() : null;
+    const sourceLabel = filename || (typeof status.source === 'number' ? 'Webcam ' + status.source : '');
+    $('status').textContent = status.error || [sourceLabel, status.stopping ? 'Đang dừng phiên' : status.state]
+        .filter(Boolean).join(' · ');
+    $('session-time').hidden = !filename || status.frame_version == null;
+    $('session-time').textContent = status.timestamp.toFixed(1) + ' s';
+    sourceFields();
+    renderPeople(status.active ? status.people : []);
+    updatePreview(status);
+    updateGait(status);
+}
+
+function localTime(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('vi-VN');
+}
+const deliveryLabels = {sent:'Đã gửi', sent_text_only:'Đã gửi văn bản', played:'Đã phát', disabled:'Tắt', not_configured:'Thiếu cấu hình',
+    pending:'Đang xử lý', unavailable:'Thiết bị không hỗ trợ'};
+function delivery(value) {
+    return deliveryLabels[value] || (value?.startsWith('failed') ? 'Thất bại' : value);
+}
+
+function renderTelegramTest(test) {
+    $('telegram-last-test').textContent = test ? 'Lần thử gần nhất · ' + delivery(test.status) +
+        ' · ' + localTime(test.recorded_utc) : 'Chưa gửi tin thử.';
+}
+
+function renderNotificationSettings(settings) {
+    $('bell-channel').checked = settings.channels.bell;
+    $('telegram-channel').checked = settings.channels.telegram;
+    $('bell-channel').disabled = $('telegram-channel').disabled = $('save-notifications').disabled = false;
+    const ready = settings.telegram_configured;
+    $('telegram-state').textContent = ready ? 'Đã nhập cấu hình' : 'Thiếu cấu hình';
+    $('telegram-state').dataset.state = ready ? 'ok' : '';
+    $('telegram-setup').hidden = ready;
+    $('test-telegram').disabled = !ready;
+    renderTelegramTest(settings.last_test);
+}
+function renderEvents(events) {
+    $('event-list').innerHTML = table(['Ghi nhận lúc','Người','Nghi ngã (s)','Xác nhận (s)','Sau cảnh báo','Chuông','Telegram'],
+        events.map(event => [localTime(event.recorded_utc), '#' + event.person, event.suspected_at?.toFixed(2),
+            event.confirmed_at?.toFixed(2), followupText(event.followup), delivery(event.bell), delivery(event.telegram)]));
+}
+
+async function renderHistory() {
+    const [events, sessions] = await Promise.all([api('/api/events'), api('/api/sessions')]);
+    renderEvents(events);
+    $('session-list').innerHTML = table(['Kết thúc lúc','Nguồn','Khung hình','FPS xử lý','Cảnh báo'],
+        sessions.map(session => [localTime(session.recorded_utc), session.source, session.frames,
+            session.processing_fps.toFixed(1), session.alerts]));
+}
+
+async function renderGait() {
+    const [profiles, sessions] = await Promise.all([api('/api/profiles'), api('/api/gait')]);
+    setOptions($('profile'), profiles.map(row => ({value:row.id, label:row.name})), 'Chưa có hồ sơ');
+    $('gait-list').innerHTML = table(['Hồ sơ','Kết quả','Mốc bước','Thời lượng (s)','Cadence (bước/phút)','CV chu kỳ (%)'],
+        sessions.map(row => [row.profile, row.status, row.steps, row.duration_seconds.toFixed(1),
+            row.cadence?.toFixed(2), row.stride_cv_percent?.toFixed(2)]));
+    updateGait(lastStatus);
+}
+
+function transformerStats(report) {
+    if (!report?.history?.length) return '<p class="muted empty">' + esc(report?.status || 'Chưa train') + '</p>';
+    const best = report.history.reduce((prior, row) => row.macro_f1 > prior.macro_f1 ? row : prior);
+    const epochs = report.mode === 'training_interrupted' ? report.history.length + '/' + report.config.epochs + ' · gián đoạn' : report.history.length;
+    const rows = [
+        ['GPU', report.gpu], ['Epoch đã chạy', epochs], ['Số mẫu train mỗi epoch', best.train_samples],
+        ['Thời gian train và validation (s)', report.elapsed_seconds.toFixed(2)],
+        ['Macro-F1 validation · epoch ' + best.epoch, best.macro_f1.toFixed(3)]
+    ];
+    for (const [label, bytes] of [['RAM đỉnh (GiB)', report.peak_process_ram_bytes], ['VRAM cấp phát đỉnh (GiB)', report.peak_vram_allocated_bytes]]) {
+        rows.push([label, Number.isFinite(bytes) ? (bytes / 2**30).toFixed(2) : 'Chưa có số liệu']);
+    }
+    if (report.onnx_parity?.passed) rows.push(['Sai lệch tối đa ONNX/PyTorch', report.onnx_parity.max_abs_error.toExponential(2)]);
+    return table(['Chỉ số','Giá trị'], rows);
+}
+
+async function renderModels() {
+    const models = await api('/api/models');
+    $('checkpoint').textContent = models.active_checkpoint;
+    $('transformer-main-report').innerHTML = transformerStats(models.reports.transformer_main);
+    $('transformer-report').innerHTML = transformerStats(models.reports.transformer);
+    const risk = models.reports.risk;
+    $('risk-report').innerHTML = risk.logistic_oof ? table(['Chỉ số','Giá trị'], [
+        ['Số người', risk.audit.included_people], ['ROC-AUC ngoài fold', risk.logistic_oof.roc_auc.toFixed(3)],
+        ['Brier', risk.logistic_oof.brier.toFixed(4)], ['Brier baseline', risk.prevalence_baseline_oof.brier.toFixed(4)]
+    ]) : '<p class="muted empty">' + esc(risk.status) + '</p>';
+}
+
+async function showTab(id) {
+    activeTab = id;
+    for (const tab of tabs) {
+        const selected = tab.dataset.tab === id;
+        $(tab.dataset.tab).hidden = !selected;
+        if (selected) {
+            tab.setAttribute('aria-current', 'page');
+            $('page-title').textContent = tab.textContent;
+        } else tab.removeAttribute('aria-current');
+    }
+    updatePreview(lastStatus);
+    if (id === 'events') await renderHistory();
+    if (id === 'gait') await renderGait();
+    if (id === 'models') await renderModels();
+    if (id === 'settings') renderNotificationSettings(await api('/api/settings/notifications'));
+}
+
+let statusRequest;
+function syncStatus() {
+    if (!statusRequest) {
+        statusRequest = api('/api/status').then(renderStatus).finally(() => { statusRequest = null; });
+    }
+    return statusRequest;
+}
+
+async function monitorAction(path, payload) {
+    if (monitorPending) return;
+    monitorPending = true;
+    sourceFields();
+    try {
+        await api(path, payload);
+        if (statusRequest) await statusRequest.catch(() => {});
+        await syncStatus();
+    } finally {
+        monitorPending = false;
+        sourceFields();
+    }
+}
+
+tabs.forEach(tab => { tab.onclick = task(() => showTab(tab.dataset.tab)); });
+$('show-events').onclick = task(() => showTab('events'));
+$('show-settings').onclick = task(() => showTab('settings'));
+$('source').onchange = sourceFields;
+$('demo-video').onchange = sourceFields;
+$('monitor-form').onsubmit = task(async () => {
+    const notify = $('notify').checked;
+    if ($('source').value === 'camera') {
+        return monitorAction('/api/start', {camera: +$('camera').value, notify});
+    }
+    if ($('demo-video').value) {
+        return monitorAction('/api/start', {video: $('demo-video').value, notify});
+    }
+    const file = $('video-file').files[0];
+    if (!file) throw Error('Chọn một tệp MP4 hoặc AVI.');
+    const feedback = $('video-upload-status');
+    feedback.hidden = false;
+    try {
+        await monitorAction('/api/start-upload?notify=' + notify, file);
+    } finally {
+        feedback.hidden = true;
+    }
+});
+$('stop').onclick = task(() => monitorAction('/api/stop', {}));
+$('profile').onchange = () => updateGait(lastStatus);
+$('profile-form').onsubmit = task(async () => {
+    await api('/api/profiles', {name:$('profile-name').value.trim()});
+    $('profile-name').value = '';
+    await renderGait();
+});
+$('gait-form').onsubmit = task(async () => {
+    await api('/api/gait/start', {profile:+$('profile').value, person:+$('person').value});
+    await syncStatus();
+});
+$('gait-stop').onclick = task(async () => {
+    await api('/api/gait/stop', {});
+    await renderGait();
+    await syncStatus();
+});
+$('notification-form').onchange = () => { $('notifications-saved').hidden = true; };
+$('notification-form').onsubmit = task(async () => {
+    const button = $('save-notifications');
+    const feedback = $('notifications-saved');
+    button.disabled = true;
+    feedback.hidden = true;
+    try {
+        await api('/api/settings/notifications', {
+            bell: $('bell-channel').checked, telegram: $('telegram-channel').checked
+        }, 'PUT');
+        feedback.textContent = 'Đã lưu cài đặt.';
+        feedback.hidden = false;
+    } finally {
+        button.disabled = false;
+    }
+});
+$('test-bell').onclick = task(async () => {
+    const button = $('test-bell');
+    const feedback = $('bell-test-result');
+    button.disabled = true;
+    feedback.hidden = false;
+    feedback.textContent = 'Đang phát chuông trên máy chạy FallGuard…';
+    try {
+        const {status} = await api('/api/settings/bell/test', {});
+        feedback.textContent = {
+            played: 'Đã phát chuông thử.',
+            unavailable: 'Chuông trên máy chỉ hỗ trợ Windows.',
+            failed: 'Máy chạy FallGuard không phát được chuông.'
+        }[status];
+    } catch (error) {
+        feedback.textContent = 'Không thử được chuông.';
+        throw error;
+    } finally {
+        button.disabled = false;
+    }
+});
+$('test-telegram').onclick = task(async () => {
+    const button = $('test-telegram');
+    button.disabled = true;
+    $('telegram-last-test').textContent = 'Đang gửi tin thử…';
+    try {
+        renderTelegramTest(await api('/api/settings/telegram/test', {}));
+    } catch (error) {
+        $('telegram-last-test').textContent = 'Không gửi được tin thử.';
+        throw error;
+    } finally {
+        button.disabled = false;
+    }
+});
+
+async function poll() {
+    try {
+        await syncStatus();
+        if (activeTab === 'events') await renderHistory();
+    } catch {
+        $('connection').textContent = 'Mất kết nối';
+        $('connection').dataset.state = 'error';
+        updatePreview(null);
+    } finally {
+        setTimeout(poll, 650);
+    }
+}
+
+sourceFields();
+loadDemoVideos().catch(() => {});
+poll();
+</script>
+</body>
+</html>

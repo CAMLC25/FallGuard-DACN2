@@ -1,0 +1,8 @@
+numpy==1.26.4
+scikit-learn>=1.5,<2
+pandas>=2.2,<3
+psutil>=6,<8
+onnx>=1.17,<2
+onnxruntime>=1.20,<2
+pytest>=8,<10
+# Install torch separately from the CUDA index; do not install DirectML here.

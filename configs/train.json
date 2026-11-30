@@ -1,0 +1,15 @@
+{
+  "dataset_dir": "data/ntu",
+  "checkpoint_dir": "checkpoints",
+  "device": "cuda",
+  "expected_gpu": "RTX 4060",
+  "batch_size": 32,
+  "num_workers": 0,
+  "epochs": 1,
+  "seed": 42,
+  "learning_rate": 0.0005,
+  "reserve_ram_gib": 1.5,
+  "reserve_disk_gib": 5,
+  "window": 30,
+  "sample_hz": 15
+}

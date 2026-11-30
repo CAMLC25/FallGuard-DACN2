@@ -1,0 +1,3 @@
+dataset,path,is_fall,fall_at_seconds,fallen_start_seconds,fallen_end_seconds,scenario,event_group
+MCFD,data/evaluation/mcfd/chute06-cam3-30fps.mp4,1,23.500666666666667,25.886666666666667,42.51180666666667,chute06 alternate camera 3; repeated view of one staged fall,MCFD/chute06
+MCFD,data/evaluation/mcfd/chute06-cam6-30fps.mp4,1,22.934,25.32,41.94514,chute06 alternate camera 6; repeated view of one staged fall,MCFD/chute06

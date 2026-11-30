@@ -1,0 +1,2 @@
+dataset,path,is_fall,fall_at_seconds,action
+OpenCV-walking-smoke,data/samples/walking.mp4,0,,walking
