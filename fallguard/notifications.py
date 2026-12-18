@@ -71,7 +71,23 @@ class Dispatcher:
             self.pool.submit(self.deliver, event, snapshot if self.telegram else None)
 
     def update_followup(self, event_id, followup):
-        self.store.update_followup(event_id, followup)
+        reminder = self.store.update_followup(
+            event_id, followup,
+            queue_reminder=(self.telegram and followup['state'] == 'immobile'
+                            and followup['milestone_at_seconds'] is not None),
+        )
+        if reminder is not None:
+            self.pool.submit(self.deliver_followup, reminder)
+
+    def deliver_followup(self, event):
+        message = (f'Nhắc lại cảnh báo té ngã. Người #{event["person"]} vẫn nằm bất động '
+                   f'hơn 15 giây sau cảnh báo. Vui lòng kiểm tra ngay.\nMã sự kiện: {event["id"]}')
+        try:
+            status = (self.sender(dict(event, notification_kind='immobility_followup'))
+                      if self.sender else send_telegram_text(message))
+        except Exception as e:
+            status = 'failed:' + type(e).__name__
+        self.store.followup_delivery(event['id'], status)
 
     def deliver(self, event, snapshot=None):
         bell = play_alert_sound() if self.bell else 'disabled'

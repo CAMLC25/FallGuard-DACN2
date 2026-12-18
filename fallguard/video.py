@@ -11,6 +11,7 @@ from .pipeline import Pipeline
 from .storage import Store
 from .notifications import Dispatcher
 from .capture import LatestCapture
+from .overlay import draw_label
 
 
 def timestamp(cap, index, fps, previous):
@@ -91,12 +92,8 @@ def run(source, cfg, max_frames=0, output=None, report='reports/video.json', not
                 completed_frames.popleft()
             interval = now - completed_frames[0]
             live_fps = (len(completed_frames) - 1) / interval if interval > 0 else None
-            label = f'FPS: {live_fps:.1f}' if live_fps is not None else 'FPS: --'
-            font, scale, thickness = cv2.FONT_HERSHEY_SIMPLEX, .7, 2
-            (width, height), baseline = cv2.getTextSize(label, font, scale, thickness)
-            cv2.rectangle(frame, (8, 8), (width + 24, height + baseline + 24), (20, 30, 35), -1)
-            cv2.putText(frame, label, (16, height + 16), font, scale,
-                        (80, 240, 130), thickness, cv2.LINE_AA)
+            label = f'{live_fps:.1f} FPS' if live_fps is not None else '– FPS'
+            draw_label(frame, (label,), foreground=(133, 244, 171))
             people += len(poses)
             for row in statuses:
                 if row.get('followup_only'):
@@ -150,6 +147,8 @@ def run(source, cfg, max_frames=0, output=None, report='reports/video.json', not
               'action_sha256': sha256(cfg['action_model']), 'session': pipeline.session_id,
               'alerts': [e for e in store.events() if e.get('session') == pipeline.session_id],
               'sampling': sampling, 'notifications_enabled': notify}
+    if hasattr(pipeline, 'risk_scan_overrides'):
+        result['risk_scan_overrides'] = pipeline.risk_scan_overrides
     save_json(report,result)
     return result
 

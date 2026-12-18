@@ -8,6 +8,7 @@ from scipy.optimize import linear_sum_assignment
 from .events import FallGate
 from .inference import Models
 from .motion import MedianPoseMotion
+from .overlay import action_label, draw_label
 
 TORSO_JOINTS = [5, 6, 11, 12]
 ANKLES = [15, 16]
@@ -165,10 +166,11 @@ class Pipeline:
             statuses.append(status)
             x1,y1,x2,y2 = map(int, box)
             cv2.rectangle(frame, (x1,y1),(x2,y2),(0,180,255) if self.gate.states[person].suspected_at is not None else (90,200,80),2)
-            visible_action = action if ready else '...'
+            visible_action = action_label(action) if ready else 'Đang thu tư thế'
             if ready and not alert_ready:
-                visible_action += ' (*)'
-            cv2.putText(frame,f'#{person} {visible_action} {status["immobile_seconds"]:.1f}s',(x1,max(20,y1-5)),cv2.FONT_HERSHEY_SIMPLEX,.55,(255,255,255),2)
+                visible_action += ' (tham khảo)'
+            draw_label(frame, (f'#{person} · {visible_action} · {status["immobile_seconds"]:.1f} giây',),
+                       x1, max(50, y1), above=True)
         for person in list(self.tracks):
             if person not in observed:
                 self.gate.update(person, t, reliable=False)

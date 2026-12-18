@@ -30,7 +30,7 @@ def test_followup_resets_on_stale_pose_and_updates_the_same_event(tmp_path):
     messages = []
 
     def send(event):
-        messages.append(event['id'])
+        messages.append((event['id'], event.get('notification_kind')))
         return 'sent'
 
     dispatcher = Dispatcher(store, bell=False, telegram=True, sender=send)
@@ -58,13 +58,16 @@ def test_followup_resets_on_stale_pose_and_updates_the_same_event(tmp_path):
                                assessments=[assessment], annotated_frame=frame,
                                alerts=[alert] if timestamp in (0, 2) else [])
 
-    pipeline.pipeline = SimpleNamespace(process_frame=process_frame)
+    pipeline.pipeline = SimpleNamespace(process_frame=process_frame,
+                                        thresholds=SimpleNamespace(min_recovery_duration=3.0))
     observed = {}
     try:
         for i in range(24 * 30):
             _, people, _ = pipeline.process(frame, i / 30)
             if 'followup' in people[0]:
                 observed[i] = people[0]['followup']
+            if i == 21 * 30:
+                dispatcher.update_followup(pipeline.followups[1].event_id, observed[i])
         pipeline.finish(24)
     finally:
         dispatcher.close()
@@ -80,12 +83,13 @@ def test_followup_resets_on_stale_pose_and_updates_the_same_event(tmp_path):
     assert observed[645]['state'] == 'moving'
     assert observed[705]['state'] == 'stood_up'
     event, = store.events()
-    assert messages == [event['id']]
+    assert messages == [(event['id'], None), (event['id'], 'immobility_followup')]
     assert event['confirmed_at'] == 0
     assert event['followup']['state'] == 'stood_up'
     assert event['followup']['milestone_at_seconds'] > 20
     assert event['followup']['ended_at_seconds'] == 23
     assert event['telegram'] == 'sent'
+    assert event['telegram_followup'] == 'sent'
     app = create_app()
     app.state.monitor.store = store
     with TestClient(app) as client:
@@ -134,7 +138,8 @@ def test_reference_suppresses_a_duplicate_pose_but_keeps_a_distinct_person(tmp_p
         alert = {'person_id':person, 'risk_score':.97, 'evidence':evidence}
         return SimpleNamespace(tracks=[track], poses=[], assessments=[], annotated_frame=frame, alerts=[alert])
 
-    pipeline.pipeline = SimpleNamespace(process_frame=process_frame)
+    pipeline.pipeline = SimpleNamespace(process_frame=process_frame,
+                                        thresholds=SimpleNamespace(min_recovery_duration=3.0))
     try:
         for i in range(3):
             pipeline.process(frame, i / 30)

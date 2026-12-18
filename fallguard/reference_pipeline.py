@@ -12,6 +12,7 @@ import numpy as np
 
 from .common import ROOT
 from .followup import PostAlertFollowup
+from .overlay import VietnameseOverlay
 from .pipeline import iou
 
 
@@ -19,6 +20,7 @@ REFERENCE = ROOT / 'reference' / 'Project-monitoring-model'
 DISPLAY_STATES = {'NORMAL': 'Bình thường', 'SUSPICIOUS': 'Nghi ngã', 'ABNORMAL': 'Bất thường',
                   'HIGH_RISK': 'Nguy cơ cao', 'ALERT_SENT': 'Đã xác nhận',
                   'WAITING_FOR_CONFIRMATION': 'Đã xác nhận'}
+PENDING_FALL_STATES = {'SUSPICIOUS', 'ABNORMAL', 'HIGH_RISK'}
 MOVING_CONTEXTS = {'using_phone', 'repositioning', 'struggling', 'asymmetric_movement', 'convulsion'}
 
 
@@ -123,6 +125,8 @@ class ReferencePipeline:
         self.session_id = str(uuid.uuid4())
         self.inference_ms = []
         self.action_calls = 0
+        self.risk_scan_overrides = 0
+        self.risk_scan_until = float('-inf')
         self.suspected_at = {}
         self.cfg = cfg
         self.followups = {}
@@ -168,6 +172,18 @@ class ReferencePipeline:
         action.predict = count_prediction
         alerts = FallAlerts(logger=CaptureEvents(), dispatcher=DeferDelivery(), clip_recorder=IgnoreMedia())
         self.pipeline = RealtimePipeline(single_pass=True, pose_estimator=pose, action_classifier=action, alert_manager=alerts)
+        self.pipeline.visualizer = VietnameseOverlay(self.pipeline.visualizer)
+        evaluate_motion = self.pipeline.motion_gater.evaluate
+
+        def evaluate_with_pending_fall(frame, has_active_tracks=False):
+            keep_scanning = self.source_timestamp < self.risk_scan_until
+            gate = evaluate_motion(frame, has_active_tracks=has_active_tracks or keep_scanning)
+            if keep_scanning and not has_active_tracks and gate.status == 'OVERRIDE':
+                self.risk_scan_overrides += 1
+                return replace(gate, status='RISK_SCAN')
+            return gate
+
+        self.pipeline.motion_gater.evaluate = evaluate_with_pending_fall
         if not self.pipeline.anomaly_detector.has_weights:
             raise RuntimeError('Reference anomaly ONNX is required for the original risk score')
         self.pose_providers = pose.session.get_providers()
@@ -175,15 +191,19 @@ class ReferencePipeline:
 
     def process(self, frame, timestamp):
         start = time.perf_counter()
+        self.source_timestamp = timestamp
         self.fresh_poses.clear()
         result = self.pipeline.process_frame(frame, timestamp)
         self.inference_ms.append((time.perf_counter() - start) * 1000)
         poses = {int(pose.track_id): pose.keypoints for pose in result.poses}
         people = []
+        pending_falls = set()
         for assessment in result.assessments:
             person = int(assessment.track_id)
             state = assessment.stream_states['fall']
-            if state in ('SUSPICIOUS', 'ABNORMAL', 'HIGH_RISK', 'ALERT_SENT'):
+            if state in PENDING_FALL_STATES:
+                pending_falls.add(person)
+            if state in PENDING_FALL_STATES or state == 'ALERT_SENT':
                 self.suspected_at.setdefault(person, timestamp)
             elif state == 'NORMAL':
                 self.suspected_at.pop(person, None)
@@ -227,6 +247,12 @@ class ReferencePipeline:
             else:
                 self.dispatcher.emit(delivery_event, snapshot=snapshot)
         self.update_followups(result, people, timestamp, fresh_tracks)
+        for person, followup in self.followups.items():
+            if followup.ended_at is None and not followup.identity_lost:
+                pending_falls.add(person)
+        # Briefly keep scanning after losing a pose, but don't keep a missing track alive indefinitely.
+        if pending_falls.intersection(fresh_tracks, self.fresh_poses):
+            self.risk_scan_until = timestamp + self.pipeline.thresholds.min_recovery_duration
         return result.annotated_frame, people, poses
 
     def _accept_alert_observation(self, track, pose, timestamp):

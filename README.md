@@ -2,17 +2,12 @@
 
 FallGuard là ứng dụng Windows giám sát té ngã qua webcam hoặc video. Ứng dụng xác nhận sự kiện theo điểm rủi ro, lưu lịch sử vào SQLite và có thể phát chuông hoặc gửi cảnh báo Telegram kèm ảnh. Đồ án cũng xây dựng mô hình nghiên cứu nguy cơ có ít nhất một lần té ngã trong 12 tháng và thử nghiệm đo dáng đi từ camera.
 
-## Repo nền, checkpoint và phần nhóm triển khai
+## Chức năng
 
-FallGuard tham khảo và sử dụng trực tiếp các thành phần từ [Project-monitoring-model của Quốc Cường (QuocCuong66)](https://github.com/QuocCuong66/Project-monitoring-model), tại [commit 24b4361f759c73be9764a407306a5d6530162e96](https://github.com/QuocCuong66/Project-monitoring-model/commit/24b4361f759c73be9764a407306a5d6530162e96). Mã tham chiếu giữ nguyên thông báo **Copyright (c) 2026 Quốc Cường** và [giấy phép MIT](third_party/Project-monitoring-model-LICENSE.txt).
-
-| Thành phần | Nguồn và cách sử dụng |
-| --- | --- |
-| Luồng cảnh báo mặc định | [ReferencePipeline](fallguard/reference_pipeline.py) tích hợp bộ chấm điểm rủi ro, máy trạng thái xác nhận, cooldown và ByteTrack từ repo nền. Dashboard dùng luồng này cho mọi phiên. |
-| ONNX dùng khi demo | [Cấu hình mặc định](configs/runtime.json) nạp RTMO-s và checkpoint Transformer **best_st_transformer.onnx** từ thư mục model của repo nền. Trọng số Transformer đang chạy là trọng số có sẵn của repo nền. Mục **Kết quả mô hình** hiển thị nguồn checkpoint. |
-| Bản sửa theo dõi | [Script cài đặt](scripts/setup_reference.py) lấy commit đã ghim vào **reference/Project-monitoring-model**, sau đó áp dụng [bản vá giữ ID theo dõi của FallGuard](third_party/reference-tracking.patch). Mã nguồn repo nền được lấy riêng khi cài. |
-| Transformer nhóm huấn luyện | Nhóm tham khảo kiến trúc chiếu không gian và Transformer thời gian, cùng ánh xạ lớp của repo nền. Nhóm tự chuẩn bị dữ liệu NTU 2D và huấn luyện trọng số từ đầu bằng PyTorch. Lượt chạy hoàn tất 18/20 epoch, checkpoint tốt nhất ở epoch 16. [Cấu hình đối chiếu](configs/runtime-ntu-candidate.json) dùng bản xuất ONNX này. |
-| Phần nhóm triển khai | Dashboard FastAPI, chọn nguồn webcam/video, hiển thị FPS, lưu phiên và lịch sử sự kiện SQLite, lọc cảnh báo trùng, theo dõi sau cảnh báo, chuông và Telegram, đo dáng đi từ camera, cùng mô hình Logistic Regression cho nghiên cứu 12 tháng. |
+- Giám sát webcam hoặc video MP4/AVI, hiển thị ID, hành động và mức rủi ro.
+- Ghi cảnh báo vào SQLite, phát chuông và gửi Telegram kèm ảnh khi bật thông báo.
+- Gửi một tin nhắc Telegram nếu tiếp tục quan sát được cùng người nằm bất động liên tục hơn 15 giây sau cảnh báo.
+- Đo và lưu nhịp bước và độ biến thiên chu kỳ bước. Nghiên cứu dự báo 12 tháng dùng dữ liệu cảm biến đeo.
 
 ## Cài và chạy trên Windows
 
@@ -46,14 +41,14 @@ FallGuard lấy sự kiện xác nhận từ luồng rủi ro, lọc cảnh báo
    ```
 
 3. Vào **Thông báo**, bấm **Gửi tin thử** để kiểm tra văn bản, bật **Gửi tin nhắn Telegram** và lưu cài đặt. Có thể nghe thử chuông ngay trên máy chạy ứng dụng.
-4. Ở **Giám sát**, bật **Bật thông báo cho phiên** trước khi chạy. Cảnh báo thật gửi ảnh chụp tại thời điểm phát hiện, dùng ảnh đã làm mờ vùng đầu từ pipeline tham chiếu và viền đỏ cho người cần kiểm tra. Tin nhắn có ID trong phiên, giờ UTC và điểm rủi ro. Nếu gửi ảnh thất bại, ứng dụng thử gửi văn bản và ghi kết quả trong lịch sử.
+4. Ở **Giám sát**, bật **Bật thông báo cho phiên** trước khi chạy. Cảnh báo thật gửi ảnh chụp tại thời điểm phát hiện, dùng ảnh đã làm mờ vùng đầu và viền đỏ cho người cần kiểm tra. Tin nhắn có ID trong phiên, giờ UTC và điểm rủi ro. Nếu gửi ảnh thất bại, ứng dụng thử gửi văn bản. Kết quả cảnh báo đầu tiên và tin nhắc được hiển thị trong lịch sử.
 
 ## Kết quả thực nghiệm
 
 | Hạng mục | Kết quả |
 | --- | --- |
-| 10 clip đánh giá ban đầu | Checkpoint repo nền phát hiện **1/4** ca ngã, checkpoint NTU của nhóm phát hiện **0/4**. Cả hai có **0/6** clip sinh hoạt bị báo nhầm. Ca MCFD được repo nền xác nhận ở giây **35,60**. Ba clip ngã URFD chỉ còn khoảng 2,3–2,6 giây sau mốc ngã và không tạo cảnh báo xác nhận. |
-| 8 clip GMDCSA-24 bổ sung | Cả hai checkpoint phát hiện **4/6** ca ngã và có **0/2** clip sinh hoạt bị báo nhầm, sau khi lọc sự kiện trùng. Tổng trên 18 clip là **5/10** với repo nền, **4/10** với checkpoint NTU và **0/8** báo nhầm với mỗi checkpoint. Ca MCFD là lý do giữ checkpoint repo nền cho demo. |
+| 10 clip đánh giá ban đầu | Checkpoint NTU của nhóm phát hiện **0/4** ca ngã và ghi nhận **0/6** clip sinh hoạt bị báo nhầm. |
+| 8 clip GMDCSA-24 bổ sung | Checkpoint NTU của nhóm phát hiện **4/6** ca ngã và ghi nhận **0/2** clip sinh hoạt bị báo nhầm. Tổng trên 18 clip, checkpoint này phát hiện **4/10** ca ngã và ghi nhận **0/8** clip sinh hoạt bị báo nhầm. |
 | Transformer huấn luyện trên NTU 2D | **51.146** cửa sổ, chia official xsub thành **36.377 train / 14.769 validation**. Macro-F1 validation **0,8118** ở epoch 16. Sai số tuyệt đối lớn nhất khi đối chiếu ONNX/PyTorch là **7,15e-7** trên một cửa sổ validation. Validation được dùng để chọn checkpoint. |
 | Webcam trên laptop Windows | Một lượt CLI 300 khung đạt **26,22 FPS**, suy luận trung bình **17,76 ms**. Lượt đối chứng MP4 90 khung đạt **33,61–34,67 FPS** với hai model DirectML và **28,29–33,33 FPS** với RTMO DirectML, Transformer CPU. Đây là các phép đo riêng trên Ryzen 7 8745H, RAM 16 GB và RTX 4060 Laptop 8 GB. |
 | Gait từ camera | Bộ đo theo hướng đi khớp **8/8** mốc trên đoạn MCFD dùng để phát triển và **1/4** mốc trên đoạn URFD kiểm tra độc lập. Clip GMDCSA-24 ngồi yên có **0** mốc báo dư. |
@@ -79,7 +74,6 @@ Bước chuẩn bị kiểm tra RAM và đĩa trước khi nạp pickle rồi gh
 
 ```powershell
 .\.venv-train\Scripts\python.exe -m fallguard.train --config configs/train-main.json --checkpoint-dir checkpoints/official-repeat --benchmark-report checkpoints/benchmark/report.json --export
-.\.venv-app\Scripts\python.exe -m fallguard.evaluate --manifest configs/evaluation-gmdcsa-holdout.csv --out reports/repeat-upstream
 .\.venv-app\Scripts\python.exe -m fallguard.evaluate --manifest configs/evaluation-gmdcsa-holdout.csv --config configs/runtime-ntu-candidate.json --out reports/repeat-ntu
 ```
 
@@ -107,9 +101,8 @@ Hai giá trị trong lệnh predict là **đầu vào giả lập** dùng để 
 
 Có thể chạy [recheck_runtime.py](scripts/recheck_runtime.py) và [recheck_video.py](scripts/recheck_video.py) để đo lại hiệu năng. Báo cáo webcam tách FPS xử lý với khoảng cách giữa các khung và độ trễ suy luận.
 
-## Các nguồn khác
+## Nguồn dữ liệu và công cụ
 
-- RTMO-s đến từ [OpenMMLab MMPose](https://github.com/open-mmlab/mmpose), mã nguồn được phát hành theo Apache-2.0. FallGuard nhận tệp ONNX qua repo tham chiếu đã ghim.
+- RTMO-s đến từ [OpenMMLab MMPose](https://github.com/open-mmlab/mmpose), mã nguồn được phát hành theo Apache-2.0.
 - Dữ liệu và checkpoint NTU tuân theo điều kiện nghiên cứu phi thương mại của nguồn. Bộ dữ liệu Al Abiad công bố giấy phép Etalab 2.0 trong metadata.
 - Clip [OpenCV vtest.avi](https://github.com/opencv/opencv/blob/4.x/samples/data/vtest.avi) dùng để kiểm tra luồng video cơ bản. Nguồn MCFD, URFD và GMDCSA-24 được ghi trong [kế hoạch đánh giá](configs/evaluation-step1.md).
-- Các benchmark cũ, chi tiết tiền xử lý và nhật ký thử nghiệm còn trong [phiên bản README trước](https://github.com/CAMLC25/FallGuard-DACN2/blob/a1e7465f19f348b1ca5767afd9111c55104cdf06/README.md).

@@ -57,10 +57,23 @@ class Store:
         with self.connect() as db:
             db.execute(f'UPDATE events SET {channel}=? WHERE id=?', (status, event_id))
 
-    def update_followup(self, event_id, followup):
+    def update_followup(self, event_id, followup, *, queue_reminder=False):
         with self.connect() as db:
             db.execute("UPDATE events SET payload=json_set(payload, '$.followup', json(?)) WHERE id=?",
                        (json.dumps(followup, ensure_ascii=False), event_id))
+            if queue_reminder:
+                row = db.execute("""
+                    UPDATE events SET payload=json_set(payload, '$.telegram_followup', 'pending')
+                    WHERE id=? AND json_extract(payload, '$.alert_mode')='repo_risk'
+                        AND json_type(payload, '$.telegram_followup') IS NULL
+                    RETURNING payload
+                """, (event_id,)).fetchone()
+                return json.loads(row[0]) if row else None
+
+    def followup_delivery(self, event_id, status):
+        with self.connect() as db:
+            db.execute("UPDATE events SET payload=json_set(payload, '$.telegram_followup', ?) WHERE id=?",
+                       (status, event_id))
 
     def events(self):
         with self.connect() as db:
